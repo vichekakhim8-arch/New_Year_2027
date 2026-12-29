@@ -197,6 +197,9 @@ export default function App() {
     Boolean(settings.showNavbar) &&
     !isViewerMode &&
     !(gateRequired && !viewerUnlocked);
+  // The countdown/section content must not mount while the viewer passcode
+  // gate is locked; it mounts only after the gate is unlocked.
+  const gateLocked = gateRequired && !viewerUnlocked;
   const hideTopNav = Boolean(settings.surpriseMode) && section === 0 && !midnightReached;
   const dimBotanicals = section === 2 || (section === 0 && finalState.isFinalTen);
   const handleViewerUnlock = useCallback(() => {
@@ -221,27 +224,29 @@ export default function App() {
         />
       )}
 
-      <main key={section} className="section-enter relative z-10 h-full w-full overflow-hidden">
-        {section === 0 && (
-          <Countdown
-            settings={settings}
-            testTargetMs={testTargetMs}
-            onMidnight={onMidnight}
-            onFinalStateChange={setFinalState}
-            reduced={reduced}
-          />
-        )}
-        {section === 1 && (
-          <Midnight
-            settings={settings}
-            reduced={reduced}
-            onGo={go}
-            onCelebrateSound={triggerMidnightSound}
-          />
-        )}
-        {section === 2 && <Memories settings={settings} reduced={reduced} onGo={go} />}
-        {section === 3 && <Letter settings={settings} onGo={go} />}
-      </main>
+      {!gateLocked && (
+        <main key={section} className="section-enter relative z-10 h-full w-full overflow-hidden">
+          {section === 0 && (
+            <Countdown
+              settings={settings}
+              testTargetMs={testTargetMs}
+              onMidnight={onMidnight}
+              onFinalStateChange={setFinalState}
+              reduced={reduced}
+            />
+          )}
+          {section === 1 && (
+            <Midnight
+              settings={settings}
+              reduced={reduced}
+              onGo={go}
+              onCelebrateSound={triggerMidnightSound}
+            />
+          )}
+          {section === 2 && <Memories settings={settings} reduced={reduced} onGo={go} />}
+          {section === 3 && <Letter settings={settings} onGo={go} />}
+        </main>
+      )}
 
       {!isViewerMode && <SettingsPill onClick={handleOpenSettingsClick} locked={hasPinLock} />}
 

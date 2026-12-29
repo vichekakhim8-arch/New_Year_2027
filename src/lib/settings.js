@@ -64,7 +64,7 @@ export const DEFAULT_SETTINGS = {
   // Viewer Mode, Heart QR Card & Optional 4-Digit PIN Lock
   pinEnabled: false,
   settingsPin: "",
-  unlockGateEnabled: false,
+  unlockGateEnabled: true,
   unlockGateCode: "0101",
   unlockGatePrompt: "Enter our special code to unlock",
   qrCaption: "Scan for our 2027 surprise ♥",
@@ -333,14 +333,14 @@ export function buildViewerShareUrl(settings) {
     }
   }
 
-  if (settings.unlockGateEnabled) {
-    diff.unlockGateEnabled = true;
-    diff.unlockGateCode = String(settings.unlockGateCode || DEFAULT_SETTINGS.unlockGateCode).trim() ||
-      DEFAULT_SETTINGS.unlockGateCode;
-    diff.unlockGatePrompt =
-      String(settings.unlockGatePrompt || DEFAULT_SETTINGS.unlockGatePrompt).trim() ||
-      DEFAULT_SETTINGS.unlockGatePrompt;
-  }
+  // Bake the viewer passcode gate (0101) into the shared viewer link so the
+  // recipient cannot bypass it by opening a clean URL.
+  diff.unlockGateEnabled = true;
+  diff.unlockGateCode = String(settings.unlockGateCode || DEFAULT_SETTINGS.unlockGateCode).trim() ||
+    DEFAULT_SETTINGS.unlockGateCode;
+  diff.unlockGatePrompt =
+    String(settings.unlockGatePrompt || DEFAULT_SETTINGS.unlockGatePrompt).trim() ||
+    DEFAULT_SETTINGS.unlockGatePrompt;
 
   if (Object.keys(diff).length > 0) {
     try {
