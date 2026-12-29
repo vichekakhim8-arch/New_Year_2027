@@ -41,6 +41,7 @@ export default function App() {
   );
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [pinPromptOpen, setPinPromptOpen] = useState(false);
+  const [pinPromptTarget, setPinPromptTarget] = useState(null);
   const [testTargetMs, setTestTargetMs] = useState(null);
   const [finalState, setFinalState] = useState({ isFinalTen: false, isFinalThree: false });
   const gateRequired =
@@ -143,13 +144,36 @@ export default function App() {
     }
   }, [isViewerMode, hasPinLock]);
 
+  // Route & tab guardrail: when the 4-digit PIN lock is active, nav tab clicks
+  // require the PIN; the pending target is executed after unlock.
+  const handleNavClick = useCallback(
+    (i) => {
+      if (hasPinLock) {
+        setPinPromptTarget(i);
+        setPinPromptOpen(true);
+        return;
+      }
+      go(i);
+    },
+    [hasPinLock, go]
+  );
+
   const handlePinUnlocked = useCallback(() => {
     setPinPromptOpen(false);
+    if (pinPromptTarget !== null) {
+      const target = pinPromptTarget;
+      setPinPromptTarget(null);
+      go(target);
+      return;
+    }
     setSettingsOpen(true);
-  }, []);
+  }, [pinPromptTarget, go]);
 
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
-  const closePinPrompt = useCallback(() => setPinPromptOpen(false), []);
+  const closePinPrompt = useCallback(() => {
+    setPinPromptOpen(false);
+    setPinPromptTarget(null);
+  }, []);
 
   // Apply accent colour and glow intensity as CSS variables.
   useEffect(() => {
@@ -166,6 +190,13 @@ export default function App() {
     document.title = settings.title || "Happy New Year 2027";
   }, [settings.title]);
 
+  // Navbar ("TopNav") must not be rendered at all in viewer mode (?view=1)
+  // or while the viewer passcode gate is locked. It only renders when the
+  // showNavbar setting is enabled.
+  const topNavVisible =
+    Boolean(settings.showNavbar) &&
+    !isViewerMode &&
+    !(gateRequired && !viewerUnlocked);
   const hideTopNav = Boolean(settings.surpriseMode) && section === 0 && !midnightReached;
   const dimBotanicals = section === 2 || (section === 0 && finalState.isFinalTen);
   const handleViewerUnlock = useCallback(() => {
@@ -181,12 +212,14 @@ export default function App() {
     <div className="app-stage">
       <Background reduced={reduced} boost={section === 0 && finalState.isFinalThree} />
       <RoseCorners dimmed={dimBotanicals} />
-      <TopNav
-        section={section}
-        onGo={go}
-        hidden={hideTopNav}
-        dimmed={section === 0 && finalState.isFinalTen}
-      />
+      {topNavVisible && (
+        <TopNav
+          section={section}
+          onGo={handleNavClick}
+          hidden={hideTopNav}
+          dimmed={section === 0 && finalState.isFinalTen}
+        />
+      )}
 
       <main key={section} className="section-enter relative z-10 h-full w-full overflow-hidden">
         {section === 0 && (

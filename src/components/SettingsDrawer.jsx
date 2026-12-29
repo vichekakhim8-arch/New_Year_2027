@@ -447,6 +447,35 @@ export default function SettingsDrawer({
                     />
                   </button>
                 </div>
+
+                <div className="flex items-start justify-between gap-3 border-t border-pink-300/15 pt-3.5">
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold uppercase tracking-[0.14em] text-pink-50">
+                      Show Top Nav Bar
+                    </p>
+                    <p className="mt-1 text-[11px] leading-relaxed text-pink-100/60">
+                      Show the top step navigation bar. It is always hidden in <code className="whitespace-nowrap text-pink-200">?view=1</code> mode or when the viewer passcode gate is locked.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={Boolean(settings.showNavbar)}
+                    aria-label="Show Top Nav Bar"
+                    onClick={() => update({ showNavbar: !settings.showNavbar })}
+                    className={`relative mt-0.5 inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition ${
+                      settings.showNavbar
+                        ? "border-[var(--accent)] bg-[var(--accent)]"
+                        : "border-pink-300/35 bg-white/10"
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-5 w-5 rounded-full transition-transform ${
+                        settings.showNavbar ? "translate-x-5 bg-[#24091f]" : "translate-x-1 bg-pink-100"
+                      }`}
+                    />
+                  </button>
+                </div>
               </div>
 
               {/* Share / Viewer Link, Heart QR Code Generator & Optional 4-Digit PIN Lock */}

@@ -60,6 +60,7 @@ export const DEFAULT_SETTINGS = {
   accent: "pink",
   glow: 60,
   surpriseMode: false,
+  showNavbar: false,
   // Viewer Mode, Heart QR Card & Optional 4-Digit PIN Lock
   pinEnabled: false,
   settingsPin: "",
@@ -102,6 +103,8 @@ export const DEFAULT_SETTINGS = {
 
 /* ---------- URL Mode (?view=1 / ?edit=1) & Shareable Config ---------- */
 
+const VIEWER_MODE_STORAGE_KEY = "ny2027-viewer-mode";
+
 export function parseUrlMode() {
   if (typeof window === "undefined") {
     return { isViewerMode: false, isEditForced: false, sharedPatch: null };
@@ -111,7 +114,22 @@ export function parseUrlMode() {
     const editParam = params.get("edit");
     const viewParam = params.get("view");
     const isEditForced = editParam === "1" || editParam === "true";
-    const isViewerMode = !isEditForced && (viewParam === "1" || viewParam === "true");
+    let isViewerMode = !isEditForced && (viewParam === "1" || viewParam === "true");
+    if (isViewerMode) {
+      try {
+        sessionStorage.setItem(VIEWER_MODE_STORAGE_KEY, "1");
+      } catch {
+        // sessionStorage unavailable; viewer mode still applies for this load.
+      }
+    } else if (!isEditForced) {
+      try {
+        if (sessionStorage.getItem(VIEWER_MODE_STORAGE_KEY) === "1") {
+          isViewerMode = true;
+        }
+      } catch {
+        // sessionStorage unavailable; ignore.
+      }
+    }
 
     let sharedPatch = null;
     const rawCfg = params.get("c");
