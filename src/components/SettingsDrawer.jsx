@@ -84,9 +84,9 @@ export default function SettingsDrawer({
   const [shareStatus, setShareStatus] = useState("");
   const [pinDraft, setPinDraft] = useState(() => settings.settingsPin || "");
   const [pinFeedback, setPinFeedback] = useState("");
-  const [gateCodeDraft, setGateCodeDraft] = useState(() => settings.unlockGateCode || "0101");
+  const [gateCodeDraft, setGateCodeDraft] = useState(() => settings.unlockGateCode || "");
   const [gatePromptDraft, setGatePromptDraft] = useState(
-    () => settings.unlockGatePrompt || "Enter our special code to unlock"
+    () => settings.unlockGatePrompt || ""
   );
   const [gateFeedback, setGateFeedback] = useState("");
   const panelRef = useRef(null);
@@ -97,8 +97,8 @@ export default function SettingsDrawer({
   }, [settings.settingsPin]);
 
   useEffect(() => {
-    setGateCodeDraft(settings.unlockGateCode || "0101");
-    setGatePromptDraft(settings.unlockGatePrompt || "Enter our special code to unlock");
+    setGateCodeDraft(settings.unlockGateCode || "");
+    setGatePromptDraft(settings.unlockGatePrompt || "");
   }, [settings.unlockGateCode, settings.unlockGatePrompt]);
 
   useEffect(() => {

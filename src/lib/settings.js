@@ -341,14 +341,13 @@ export function buildViewerShareUrl(settings) {
     }
   }
 
-  // Bake the viewer passcode gate (0101) into the shared viewer link so the
+  // Bake the viewer passcode gate into the shared viewer link so the
   // recipient cannot bypass it by opening a clean URL.
-  diff.unlockGateEnabled = true;
-  diff.unlockGateCode = String(settings.unlockGateCode || DEFAULT_SETTINGS.unlockGateCode).trim() ||
-    DEFAULT_SETTINGS.unlockGateCode;
+  diff.unlockGateEnabled = Boolean(settings.unlockGateEnabled);
+  const gateCode = String(settings.unlockGateCode || "").trim();
+  diff.unlockGateCode = gateCode || DEFAULT_SETTINGS.unlockGateCode;
   diff.unlockGatePrompt =
-    String(settings.unlockGatePrompt || DEFAULT_SETTINGS.unlockGatePrompt).trim() ||
-    DEFAULT_SETTINGS.unlockGatePrompt;
+    String(settings.unlockGatePrompt || "").trim() || DEFAULT_SETTINGS.unlockGatePrompt;
 
   if (Object.keys(diff).length > 0) {
     try {
@@ -419,9 +418,9 @@ export function sanitizeImportedSettings(parsed) {
   merged.settingsPin = /^\d{4}$/.test(String(merged.settingsPin || "")) ? String(merged.settingsPin) : "";
   if (!merged.settingsPin) merged.pinEnabled = false;
   merged.unlockGateEnabled = Boolean(parsed.unlockGateEnabled);
-  const gateCode = String(parsed.unlockGateCode || DEFAULT_SETTINGS.unlockGateCode).trim().slice(0, 20);
+  const gateCode = String(parsed.unlockGateCode || "").trim().slice(0, 20);
   merged.unlockGateCode = gateCode || DEFAULT_SETTINGS.unlockGateCode;
-  const gatePrompt = String(parsed.unlockGatePrompt || DEFAULT_SETTINGS.unlockGatePrompt).trim().slice(0, 120);
+  const gatePrompt = String(parsed.unlockGatePrompt || "").trim().slice(0, 120);
   merged.unlockGatePrompt = gatePrompt || DEFAULT_SETTINGS.unlockGatePrompt;
   return merged;
 }
