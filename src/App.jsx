@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+﻿import { useCallback, useEffect, useRef, useState } from "react";
 import { Background, RoseCorners } from "./components/Scenery.jsx";
 import { MusicPill, PinUnlockModal, SettingsPill, TopNav, ViewerUnlockGate } from "./components/Controls.jsx";
 import SettingsDrawer from "./components/SettingsDrawer.jsx";
@@ -7,7 +7,14 @@ import Countdown from "./sections/Countdown.jsx";
 import Midnight from "./sections/Midnight.jsx";
 import Memories from "./sections/Memories.jsx";
 import Letter from "./sections/Letter.jsx";
-import { ACCENTS, getTargetMs, usePrefersReducedMotion, useSettings } from "./lib/settings.js";
+import {
+  ACCENTS,
+  getTargetMs,
+  usePrefersReducedMotion,
+  useSettings,
+  fetchViewerConfig,
+  submitViewerUnlock,
+} from "./lib/settings.js";
 import {
   playCountdownBeep,
   playMidnightCelebration,
@@ -47,12 +54,64 @@ export default function App() {
   const [welcomeDismissing, setWelcomeDismissing] = useState(false);
   const [testTargetMs, setTestTargetMs] = useState(null);
   const [finalState, setFinalState] = useState({ isFinalTen: false, isFinalThree: false });
-  const gateRequired =
-    isViewerMode &&
-    Boolean(settings.unlockGateEnabled) &&
-    Boolean(String(settings.unlockGateCode || "").trim());
+  const [remoteConfig, setRemoteConfig] = useState(null);
+  const [remoteLoaded, setRemoteLoaded] = useState(!isViewerMode);
+  const [viewerSessionVersion, setViewerSessionVersion] = useState(1);
+
+  useEffect(() => {
+    if (!isViewerMode) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const cfg = await fetchViewerConfig();
+        if (cancelled) return;
+        setRemoteConfig(cfg);
+        const sv = Number(cfg.sessionVersion || 1);
+        setViewerSessionVersion(sv);
+        // Apply public config (no secrets)
+        update({
+          unlockGateEnabled: Boolean(cfg.unlockGateEnabled),
+          unlockGatePrompt: String(cfg.unlockPrompt || settingsRef.current.unlockGatePrompt),
+          welcomeEnabled: Boolean(cfg.welcomeEnabled),
+          welcomeTitle: cfg.welcomeTitle ?? settingsRef.current.welcomeTitle,
+          welcomeSubtitle: cfg.welcomeSubtitle ?? settingsRef.current.welcomeSubtitle,
+          welcomeTagline: cfg.welcomeTagline ?? settingsRef.current.welcomeTagline,
+          welcomeStatusPrimary: cfg.welcomeStatusPrimary ?? settingsRef.current.welcomeStatusPrimary,
+          welcomeStatusSecondary: cfg.welcomeStatusSecondary ?? settingsRef.current.welcomeStatusSecondary,
+          welcomeDurationMs: Number(cfg.welcomeDurationMs ?? settingsRef.current.welcomeDurationMs),
+          showNavbar: Boolean(cfg.showNavbar),
+          memories: Array.isArray(cfg.memories) && cfg.memories.length ? cfg.memories : settingsRef.current.memories,
+        });
+        // Restore unlocked payload if this device already unlocked this session version.
+        try {
+          const raw = sessionStorage.getItem(`ny2027-viewer-unlocked:${window.location.pathname}:v${sv}`);
+          if (raw && raw !== "1") {
+            const saved = JSON.parse(raw);
+            const unlocked = saved?.unlocked || saved;
+            if (unlocked && typeof unlocked === "object") {
+              if (Array.isArray(unlocked.memories) && unlocked.memories.length) {
+                update({ memories: unlocked.memories });
+              }
+              const patch = {};
+              for (const k of ["letterHeading","letterTitle","letterRecipient","letterBody","letterSignoff","letterSender","midnightHeadline","midnightHappy","midnightYear","midnightSub","midnightThanks"]) {
+                if (typeof unlocked[k] === "string" && unlocked[k]) patch[k] = unlocked[k];
+              }
+              if (Object.keys(patch).length) update(patch);
+            }
+          }
+        } catch {}
+      } catch {
+        // fall back to local settings
+      } finally {
+        if (!cancelled) setRemoteLoaded(true);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [isViewerMode, update]);
+
+  const gateRequired = isViewerMode && Boolean(settings.unlockGateEnabled);
   const unlockKey = gateRequired
-    ? `ny2027-viewer-unlocked:${window.location.pathname}:${String(settings.unlockGateCode)}`
+    ? `ny2027-viewer-unlocked:${window.location.pathname}:v${viewerSessionVersion}`
     : "";
   const [viewerUnlocked, setViewerUnlocked] = useState(() => {
     if (!gateRequired) return true;
@@ -69,7 +128,7 @@ export default function App() {
       return;
     }
     try {
-      setViewerUnlocked(sessionStorage.getItem(unlockKey) === "1");
+      setViewerUnlocked(Boolean(sessionStorage.getItem(unlockKey)));
     } catch {
       setViewerUnlocked(false);
     }
@@ -220,26 +279,37 @@ export default function App() {
     document.title = settings.title || "Happy New Year 2027";
   }, [settings.title]);
 
-  // Navbar ("TopNav") must not be rendered at all in viewer mode (?view=1)
-  // or while the viewer passcode gate is locked. It only renders when the
-  // showNavbar setting is enabled.
+  // Navbar ("TopNav") is hidden in viewer mode unless explicitly enabled after
+  // unlock. It is never shown while the viewer passcode gate is locked.
   const topNavVisible =
     Boolean(settings.showNavbar) &&
-    !isViewerMode &&
-    !(gateRequired && !viewerUnlocked);
+    !gateLocked &&
+    (!isViewerMode || viewerUnlocked);
   // The countdown/section content must not mount while the viewer passcode
   // gate is locked; it mounts only after the gate is unlocked.
-  const gateLocked = gateRequired && !viewerUnlocked;
+  const gateLocked = (isViewerMode && !remoteLoaded) || (gateRequired && !viewerUnlocked);
   const hideTopNav = Boolean(settings.surpriseMode) && section === 0 && !midnightReached;
   const dimBotanicals = section === 2 || (section === 0 && finalState.isFinalTen);
-  const handleViewerUnlock = useCallback(() => {
+  const handleViewerUnlock = useCallback(async (pin) => {
+    const data = await submitViewerUnlock(pin, viewerSessionVersion);
+    const unlocked = data?.unlocked || {};
+    if (Array.isArray(unlocked.memories) && unlocked.memories.length) {
+      update({ memories: unlocked.memories });
+    }
+    const patch = {};
+    for (const k of ["letterHeading","letterTitle","letterRecipient","letterBody","letterSignoff","letterSender","midnightHeadline","midnightHappy","midnightYear","midnightSub","midnightThanks"]) {
+      if (typeof unlocked[k] === "string" && unlocked[k]) patch[k] = unlocked[k];
+    }
+    if (Object.keys(patch).length) update(patch);
+
     try {
-      sessionStorage.setItem(unlockKey, "1");
+      const key = `ny2027-viewer-unlocked:${window.location.pathname}:v${Number(data?.sessionVersion || viewerSessionVersion)}`;
+      sessionStorage.setItem(key, JSON.stringify({ t: Date.now(), unlocked }));
     } catch {
-      // The gate remains active for this render even if sessionStorage is unavailable.
+      // continue
     }
     setViewerUnlocked(true);
-  }, [unlockKey]);
+  }, [update, viewerSessionVersion]);
 
   return (
     <div className="app-stage">
@@ -254,6 +324,11 @@ export default function App() {
         />
       )}
 
+      {isViewerMode && !remoteLoaded && (
+        <div className="relative z-10 flex h-full items-center justify-center p-6 text-sm text-pink-100/70">
+          Loading surprise...
+        </div>
+      )}
       {!gateLocked && !welcomeVisible && (
         <main key={section} className="section-enter relative z-10 h-full w-full overflow-hidden">
           {section === 0 && (
@@ -300,10 +375,9 @@ export default function App() {
       />
 
       <ViewerUnlockGate
-        open={gateRequired && !viewerUnlocked}
+        open={gateRequired && !viewerUnlocked && (!isViewerMode || remoteLoaded)}
         prompt={settings.unlockGatePrompt}
-        expectedCode={settings.unlockGateCode}
-        onUnlock={handleViewerUnlock}
+        onSubmitPin={handleViewerUnlock}
       />
 
       {!isViewerMode && (
@@ -333,3 +407,12 @@ export default function App() {
     </div>
   );
 }
+
+
+
+
+
+
+
+
+

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+﻿import { useEffect, useRef, useState } from "react";
 
 export const SECTION_LABELS = ["Countdown", "Midnight", "Memories", "Letter"];
 
@@ -6,7 +6,7 @@ export const SECTION_LABELS = ["Countdown", "Midnight", "Memories", "Letter"];
  * Top navigation pill bar across all 4 steps.
  * - Dark frosted glass (`rgba(15, 6, 18, 0.72)`, `blur(12px)`, `1px solid rgba(255,255,255,0.12)`)
  * - Mobile side spacing (`max-width: calc(100vw - 24px); margin-inline: auto;`)
- * - 40px–42px touch targets, calm inactive tabs, clear active accent highlight
+ * - 40pxâ€“42px touch targets, calm inactive tabs, clear active accent highlight
  * - Smooth opacity/transform fade when Surprise Mode hides the bar before Midnight
  */
 export function TopNav({ section, onGo, hidden = false, dimmed = false }) {
@@ -75,7 +75,7 @@ export function SettingsPill({ onClick, locked = false }) {
       aria-label={locked ? "Unlock settings (PIN required)" : "Open settings"}
     >
       <span aria-hidden="true" className="text-sm text-[var(--accent)]">
-        ⚙
+        âš™
       </span>
       <span>Settings</span>
       {locked && (
@@ -140,7 +140,7 @@ export function MusicPill({ playing, onToggle, soundEnabled, onToggleSound, erro
           className={bottomPillClass}
         >
           <span aria-hidden="true" className="text-[var(--accent)]">
-            {playing ? "❚❚" : "▶"}
+            {playing ? "âšâš" : "â–¶"}
           </span>
           <span>Music</span>
           {playing && (
@@ -262,7 +262,7 @@ export function PinUnlockModal({ open, expectedPin, onSuccess, onClose }) {
             maxLength={4}
             value={pin}
             onChange={handleChange}
-            placeholder="••••"
+            placeholder="â€¢â€¢â€¢â€¢"
             aria-label="4-digit PIN"
             className="w-full rounded-xl border border-pink-300/30 bg-[rgba(12,4,14,0.85)] px-4 py-3 text-center text-2xl font-bold tracking-[0.55em] text-white placeholder:tracking-[0.35em] placeholder:text-white/25 focus:border-[var(--accent)] focus:outline-none focus:ring-1 focus:ring-[var(--accent)]"
           />
@@ -290,40 +290,57 @@ export function PinUnlockModal({ open, expectedPin, onSuccess, onClose }) {
   );
 }
 
-// Viewer-side gate for casual/surprise privacy; this is not server-side authentication.
-export function ViewerUnlockGate({ open, prompt, expectedCode, onUnlock }) {
+// Viewer-side gate: server-verified passcode (no client-side secret comparison).
+export function ViewerUnlockGate({ open, prompt, onSubmitPin }) {
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
   const [shakeKey, setShakeKey] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [retryAfterSec, setRetryAfterSec] = useState(0);
   const inputRef = useRef(null);
 
   useEffect(() => {
     if (!open) return;
     setCode("");
     setError("");
+    setBusy(false);
     const focusTimer = setTimeout(() => inputRef.current?.focus(), 60);
-    const onKey = (event) => {
-      if (event.key === "Enter") event.preventDefault();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      clearTimeout(focusTimer);
-      window.removeEventListener("keydown", onKey);
-    };
+    return () => clearTimeout(focusTimer);
   }, [open]);
+
+  useEffect(() => {
+    if (retryAfterSec <= 0) return;
+    const t = setInterval(() => {
+      setRetryAfterSec((s) => (s <= 1 ? 0 : s - 1));
+    }, 1000);
+    return () => clearInterval(t);
+  }, [retryAfterSec]);
 
   if (!open) return null;
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
-    if (code.trim() === String(expectedCode || "").trim()) {
-      setError("");
-      onUnlock();
-    } else {
-      setError("That code didn't open it. Try again.");
+    if (busy || retryAfterSec > 0) return;
+    const pin = code.trim();
+    if (!pin) {
+      setError("Please enter the passcode.");
+      setShakeKey((key) => key + 1);
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      await onSubmitPin(pin);
+      setCode("");
+    } catch (err) {
+      const wait = Number(err?.retryAfterSec || 0);
+      if (wait > 0) setRetryAfterSec(wait);
+      setError(err?.message || "That code didn't open it. Try again.");
       setShakeKey((key) => key + 1);
       setCode("");
       inputRef.current?.focus();
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -337,12 +354,15 @@ export function ViewerUnlockGate({ open, prompt, expectedCode, onUnlock }) {
       <form
         key={shakeKey}
         onSubmit={handleSubmit}
-        className={`w-full max-w-[360px] rounded-2xl border border-white/15 bg-[linear-gradient(180deg,#1f0b1e,#140615)] p-6 text-center shadow-[0_24px_70px_rgba(0,0,0,0.65)] ${
+        className={`w-full max-w-[360px] rounded-2xl border border-white/15 
+bg-[linear-gradient(180deg,#1f0b1e,#140615)] p-6 text-center shadow-[0_24px_70px_rgba(0,0,0,0.65)] ${
           shakeKey > 0 && error ? "pin-shake" : "section-enter"
         }`}
       >
-        <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full border border-[var(--accent)]/40 bg-[var(--accent)]/12 text-[var(--accent)]">
-          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5" aria-hidden="true">
+        <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full border 
+border-[var(--accent)]/40 bg-[var(--accent)]/12 text-[var(--accent)]">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5" 
+aria-hidden="true">
             <path d="M10 17.2S3.2 13.3 3.2 8.1A3.8 3.8 0 0110 6.7a3.8 3.8 0 016.8 1.4c0 5.2-6.8 9.1-6.8 9.1z" />
           </svg>
         </div>
@@ -363,14 +383,22 @@ export function ViewerUnlockGate({ open, prompt, expectedCode, onUnlock }) {
           }}
           placeholder="Special code"
           aria-label="Special unlock code"
-          className="mt-4 w-full rounded-xl border border-pink-300/30 bg-[rgba(12,4,14,0.85)] px-4 py-3 text-center text-lg font-bold tracking-[0.18em] text-white placeholder:tracking-normal placeholder:text-white/25 focus:border-[var(--accent)] focus:outline-none focus:ring-1 focus:ring-[var(--accent)]"
+          className="mt-4 w-full rounded-xl border border-pink-300/30 bg-[rgba(12,4,14,0.85)] px-4 py-3 text-center 
+text-lg font-bold tracking-[0.18em] text-white placeholder:tracking-normal placeholder:text-white/25 
+focus:border-[var(--accent)] focus:outline-none focus:ring-1 focus:ring-[var(--accent)]"
         />
         {error && <p className="mt-2.5 text-xs font-medium text-rose-300">{error}</p>}
+        {retryAfterSec > 0 && (
+          <p className="mt-1 text-[11px] text-pink-100/65">Try again in {retryAfterSec}s.</p>
+        )}
         <button
           type="submit"
-          className="mt-5 inline-flex min-h-[44px] w-full items-center justify-center rounded-full bg-[var(--accent)] px-4 py-2 text-xs font-bold uppercase tracking-wider text-[#24091f] shadow-[0_0_16px_var(--accent-glow)] transition hover:brightness-110"
+          disabled={busy || retryAfterSec > 0}
+          className="mt-5 inline-flex min-h-[44px] w-full items-center justify-center rounded-full bg-[var(--accent)] 
+px-4 py-2 text-xs font-bold uppercase tracking-wider text-[#24091f] shadow-[0_0_16px_var(--accent-glow)] transition 
+hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          Unlock
+          {busy ? "Checking..." : retryAfterSec > 0 ? `Locked (${retryAfterSec}s)` : "Unlock"}
         </button>
       </form>
     </div>

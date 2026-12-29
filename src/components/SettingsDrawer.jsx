@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+﻿import { useEffect, useRef, useState } from "react";
 import {
   ACCENTS,
   DEFAULT_MEMORIES,
@@ -125,8 +125,8 @@ export default function SettingsDrawer({
     if (copied) {
       setShareStatus(
         omittedLocalMedia
-          ? "✓ Viewer link copied! (Settings hidden for viewers; uploaded local files stay on this device.)"
-          : "✓ Viewer link copied! Partners opening ?view=1 won't see Settings."
+          ? "âœ“ Viewer link copied! (Settings hidden for viewers; uploaded local files stay on this device.)"
+          : "âœ“ Viewer link copied! Partners opening ?view=1 won't see Settings."
       );
     } else {
       setShareStatus(`Viewer URL: ${viewerUrl}`);
@@ -140,9 +140,25 @@ export default function SettingsDrawer({
       return;
     }
     const copied = await copyTextToClipboard(editUrl);
-    setShareStatus(copied ? "✓ Creator Edit Link (?edit=1) copied!" : `Edit URL: ${editUrl}`);
+    setShareStatus(copied ? "âœ“ Creator Edit Link (?edit=1) copied!" : `Edit URL: ${editUrl}`);
   };
 
+
+  const handlePublishLive = async (bumpSession = false) => {
+    try {
+      const adminSecret = sessionStorage.getItem("ny2027-admin-secret") || window.prompt("Enter ADMIN_SECRET to publish (stored in session only):") || "";
+      if (!adminSecret.trim()) {
+        setShareStatus("Publish canceled: ADMIN_SECRET is required.");
+        return;
+      }
+      sessionStorage.setItem("ny2027-admin-secret", adminSecret.trim());
+      const { publishViewerConfig } = await import("../lib/settings.js");
+      await publishViewerConfig({ settings, adminSecret: adminSecret.trim(), bumpSession });
+      setShareStatus(bumpSession ? "Live config published and viewer sessions revoked." : "Live config published. Existing ?view=1 QR now uses this config.");
+    } catch (err) {
+      setShareStatus(err?.message || "Publish failed.");
+    }
+  };
   const handleSavePin = () => {
     const cleaned = pinDraft.replace(/\D/g, "").slice(0, 4);
     if (cleaned.length !== 4) {
@@ -150,7 +166,7 @@ export default function SettingsDrawer({
       return;
     }
     update({ settingsPin: cleaned, pinEnabled: true });
-    setPinFeedback("✓ 4-digit PIN Lock enabled. Clicking Settings will now require your PIN.");
+    setPinFeedback("âœ“ 4-digit PIN Lock enabled. Clicking Settings will now require your PIN.");
   };
 
   const handleClearPin = () => {
@@ -168,7 +184,7 @@ export default function SettingsDrawer({
     const cleaned = pinDraft.replace(/\D/g, "").slice(0, 4);
     if (cleaned.length === 4) {
       update({ settingsPin: cleaned, pinEnabled: true });
-      setPinFeedback("✓ 4-digit PIN Lock enabled.");
+      setPinFeedback("âœ“ 4-digit PIN Lock enabled.");
     } else {
       setPinFeedback("Type a 4-digit PIN below first, then enable PIN Lock.");
     }
@@ -190,7 +206,7 @@ export default function SettingsDrawer({
       unlockGateCode: code,
       unlockGatePrompt: gatePromptDraft.trim().slice(0, 120) || "Enter our special code to unlock",
     });
-    setGateFeedback("✓ Viewer unlock gate enabled.");
+    setGateFeedback("âœ“ Viewer unlock gate enabled.");
   };
 
   const handleSaveViewerGate = () => {
@@ -203,7 +219,7 @@ export default function SettingsDrawer({
       unlockGateCode: code,
       unlockGatePrompt: gatePromptDraft.trim().slice(0, 120) || "Enter our special code to unlock",
     });
-    setGateFeedback("✓ Unlock code and prompt saved.");
+    setGateFeedback("âœ“ Unlock code and prompt saved.");
   };
 
   /* ---- memories ---- */
@@ -344,7 +360,7 @@ export default function SettingsDrawer({
             <h2 className="font-serif-x text-xl text-white">Settings</h2>
           </div>
           <button type="button" onClick={onClose} className={btn + " min-h-[44px] px-4"} aria-label="Close settings">
-            ✕ Close
+            âœ• Close
           </button>
         </header>
 
@@ -391,7 +407,7 @@ export default function SettingsDrawer({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className={label}>Preview &amp; Navigation</span>
                   <button type="button" onClick={onTestCountdown} className={btnPrimary + " min-h-[44px]"}>
-                    ⏱ Test 10s Countdown
+                    â± Test 10s Countdown
                   </button>
                 </div>
 
@@ -566,6 +582,17 @@ export default function SettingsDrawer({
                       Copy Edit Link (?edit=1)
                     </button>
                   </div>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <button type="button" onClick={() => handlePublishLive(false)} className={btnPrimary + " min-h-[44px]"}>
+                      Publish Live (Same QR)
+                    </button>
+                    <button type="button" onClick={() => handlePublishLive(true)} className={btn + " min-h-[44px]"}>
+                      Revoke Viewer Sessions
+                    </button>
+                  </div>
+                  <p className="mt-2 text-[11px] leading-relaxed text-pink-100/55">
+                    Publish stores viewer config + passcode hash in server KV and keeps the existing <code className="whitespace-nowrap text-pink-200">?view=1</code> QR valid. ADMIN_SECRET is kept in sessionStorage only.
+                  </p>
                   {shareStatus && <p className="mt-2 text-xs text-pink-200/95">{shareStatus}</p>}
                 </div>
 
@@ -758,7 +785,7 @@ export default function SettingsDrawer({
                   </div>
                 </div>
                 <label className="block">
-                  <span className={label}>Glow intensity · {settings.glow}%</span>
+                  <span className={label}>Glow intensity Â· {settings.glow}%</span>
                   <input
                     type="range"
                     min="0"
@@ -778,7 +805,7 @@ export default function SettingsDrawer({
                       Countdown Beeps &amp; Fireworks Sound
                     </p>
                     <p className="mt-1 text-[11px] leading-relaxed text-pink-100/60">
-                      Web Audio synthesized 10→1 countdown ticks, rocket whistles, stereo firework booms, sparkle crackles, and midnight chime.
+                      Web Audio synthesized 10â†’1 countdown ticks, rocket whistles, stereo firework booms, sparkle crackles, and midnight chime.
                     </p>
                   </div>
                   <button
@@ -820,7 +847,7 @@ export default function SettingsDrawer({
                   <div className="flex gap-2">
                     <input
                       className={field + " mt-0"}
-                      placeholder="https://…/song.mp3"
+                      placeholder="https://â€¦/song.mp3"
                       value={musicInput}
                       onChange={(e) => setMusicInput(e.target.value)}
                     />
@@ -837,7 +864,7 @@ export default function SettingsDrawer({
                 </div>
 
                 <label className="block">
-                  <span className={label}>Master volume · {Math.round(settings.volume * 100)}%</span>
+                  <span className={label}>Master volume Â· {Math.round(settings.volume * 100)}%</span>
                   <input
                     type="range"
                     min="0"
@@ -855,10 +882,10 @@ export default function SettingsDrawer({
                 <span className={label}>Backup, Share &amp; Reset</span>
                 <div className="flex flex-wrap gap-2">
                   <button type="button" onClick={handleExportJson} className={btn}>
-                    ⬇ Export JSON
+                    â¬‡ Export JSON
                   </button>
                   <button type="button" onClick={() => importInputRef.current?.click()} className={btn}>
-                    ⬆ Import JSON
+                    â¬† Import JSON
                   </button>
                   <input
                     ref={importInputRef}
@@ -913,7 +940,7 @@ export default function SettingsDrawer({
                     onClose();
                   }}
                 >
-                  Preview 2. Midnight →
+                  Preview 2. Midnight â†’
                 </button>
               </div>
             </div>
@@ -956,11 +983,11 @@ export default function SettingsDrawer({
                   onChange={addMemoryFile}
                   className="mt-2 block w-full text-xs text-pink-100/80 file:mr-3 file:rounded-full file:border-0 file:bg-[var(--accent)] file:px-3.5 file:py-2 file:text-xs file:font-bold file:text-[#24091f]"
                 />
-                <p className="mt-3 text-[11px] uppercase tracking-wider text-pink-100/60">…or paste an image URL</p>
+                <p className="mt-3 text-[11px] uppercase tracking-wider text-pink-100/60">â€¦or paste an image URL</p>
                 <div className="mt-2 flex gap-2">
                   <input
                     className={field + " mt-0"}
-                    placeholder="https://…/photo.jpg"
+                    placeholder="https://â€¦/photo.jpg"
                     value={photoUrl}
                     onChange={(e) => setPhotoUrl(e.target.value)}
                   />
@@ -1004,7 +1031,7 @@ export default function SettingsDrawer({
                           disabled={i === 0}
                           aria-label="Move up"
                         >
-                          ↑ Up
+                          â†‘ Up
                         </button>
                         <button
                           type="button"
@@ -1013,7 +1040,7 @@ export default function SettingsDrawer({
                           disabled={i === memories.length - 1}
                           aria-label="Move down"
                         >
-                          ↓ Down
+                          â†“ Down
                         </button>
                         <button
                           type="button"
@@ -1042,7 +1069,7 @@ export default function SettingsDrawer({
                     onClose();
                   }}
                 >
-                  Preview 3. Memories →
+                  Preview 3. Memories â†’
                 </button>
               </div>
             </div>
@@ -1077,7 +1104,7 @@ export default function SettingsDrawer({
                 </label>
               </div>
               <label className="block">
-                <span className={label}>Scroll reveal speed · {settings.revealSpeed.toFixed(1)}s unroll</span>
+                <span className={label}>Scroll reveal speed Â· {settings.revealSpeed.toFixed(1)}s unroll</span>
                 <input
                   type="range"
                   min="1"
@@ -1097,7 +1124,7 @@ export default function SettingsDrawer({
                     onClose();
                   }}
                 >
-                  Preview 4. Letter →
+                  Preview 4. Letter â†’
                 </button>
               </div>
             </div>
@@ -1107,3 +1134,5 @@ export default function SettingsDrawer({
     </div>
   );
 }
+
+

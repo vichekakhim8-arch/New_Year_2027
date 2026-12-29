@@ -301,7 +301,19 @@ export function buildViewerShareUrl(settings) {
 
   let omittedLocalMedia = false;
   const diff = {};
-  const skipKeys = new Set(["pinEnabled", "settingsPin", "qrCaption"]);
+  // Never include secrets or private surprise content in share URLs.
+  const skipKeys = new Set([
+    "pinEnabled",
+    "settingsPin",
+    "qrCaption",
+    "unlockGateCode",
+    "letterBody",
+    "letterRecipient",
+    "letterTitle",
+    "letterHeading",
+    "letterSignoff",
+    "letterSender",
+  ]);
 
   for (const key of Object.keys(DEFAULT_SETTINGS)) {
     if (skipKeys.has(key)) continue;
@@ -341,13 +353,7 @@ export function buildViewerShareUrl(settings) {
     }
   }
 
-  // Bake the viewer passcode gate into the shared viewer link so the
-  // recipient cannot bypass it by opening a clean URL.
-  diff.unlockGateEnabled = Boolean(settings.unlockGateEnabled);
-  const gateCode = String(settings.unlockGateCode || "").trim();
-  diff.unlockGateCode = gateCode || DEFAULT_SETTINGS.unlockGateCode;
-  diff.unlockGatePrompt =
-    String(settings.unlockGatePrompt || "").trim() || DEFAULT_SETTINGS.unlockGatePrompt;
+  // Never put the viewer passcode into share URLs. The server enforces unlock.
 
   if (Object.keys(diff).length > 0) {
     try {
@@ -581,4 +587,51 @@ export function usePrefersReducedMotion() {
     return () => mq.removeEventListener("change", handler);
   }, []);
   return reduced;
+}
+export async function fetchViewerConfig() {
+  const res = await fetch(`/api/config?t=${Date.now()}`, {
+    method: "GET",
+    cache: "no-store",
+    headers: { "Cache-Control": "no-store" },
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data?.ok) throw new Error(data?.error || "Could not load config");
+  return data.config || {};
+}
+
+export async function submitViewerUnlock(pin, sessionVersion) {
+  const res = await fetch("/api/unlock", {
+    method: "POST",
+    cache: "no-store",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ pin, sessionVersion }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data?.ok) {
+    const err = new Error(data?.error || "Incorrect passcode.");
+    err.retryAfterSec = Number(data?.retryAfterSec || 0);
+    err.remaining = typeof data?.remaining === "number" ? data.remaining : null;
+    err.status = res.status;
+    throw err;
+  }
+  return data;
+}
+
+export async function publishViewerConfig({ settings, adminSecret, bumpSession = false }) {
+  const res = await fetch("/api/config", {
+    method: "POST",
+    cache: "no-store",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${adminSecret}`,
+    },
+    body: JSON.stringify({
+      settings,
+      unlockGateCode: settings.unlockGateCode,
+      bumpSession,
+    }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data?.ok) throw new Error(data?.error || "Publish failed");
+  return data.config || {};
 }
