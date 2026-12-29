@@ -61,6 +61,14 @@ export const DEFAULT_SETTINGS = {
   glow: 60,
   surpriseMode: false,
   showNavbar: false,
+  // Welcome Screen (shown to ?view=1 recipients after the passcode unlock)
+  welcomeEnabled: true,
+  welcomeTitle: "Welcome",
+  welcomeSubtitle: "to Our New Year 2027",
+  welcomeTagline: "Something magical awaits...",
+  welcomeStatusPrimary: "Unlocking our memories...",
+  welcomeStatusSecondary: "Entering our special place...",
+  welcomeDurationMs: 2200,
   // Viewer Mode, Heart QR Card & Optional 4-Digit PIN Lock
   pinEnabled: false,
   settingsPin: "",

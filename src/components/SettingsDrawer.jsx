@@ -478,6 +478,76 @@ export default function SettingsDrawer({
                 </div>
               </div>
 
+              {/* Welcome Screen */}
+              <div className={cardBox}>
+                <div>
+                  <span className={label}>Welcome Screen</span>
+                  <p className="mt-1 text-[11px] leading-relaxed text-pink-100/65">
+                    Shown to <code className="whitespace-nowrap text-pink-200">?view=1</code> recipients right after the passcode unlock, before the sections. Clicking the card skips it immediately.
+                  </p>
+                </div>
+
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold uppercase tracking-[0.14em] text-pink-50">
+                      Enable Welcome Screen
+                    </p>
+                    <p className="mt-1 text-[11px] leading-relaxed text-pink-100/60">
+                      When on, ?view=1 recipients see a welcome card for welcomeDurationMs before the countdown appears.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={Boolean(settings.welcomeEnabled)}
+                    aria-label="Enable Welcome Screen"
+                    onClick={() => update({ welcomeEnabled: !settings.welcomeEnabled })}
+                    className={`relative mt-0.5 inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition ${
+                      settings.welcomeEnabled
+                        ? "border-[var(--accent)] bg-[var(--accent)]"
+                        : "border-pink-300/35 bg-white/10"
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-5 w-5 rounded-full transition-transform ${
+                        settings.welcomeEnabled ? "translate-x-5 bg-[#24091f]" : "translate-x-1 bg-pink-100"
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                <label className="block">
+                  <span className={label}>Welcome title</span>
+                  <input className={field} value={settings.welcomeTitle} onChange={set("welcomeTitle")} maxLength={40} />
+                </label>
+                <label className="block">
+                  <span className={label}>Welcome subtitle</span>
+                  <input className={field} value={settings.welcomeSubtitle} onChange={set("welcomeSubtitle")} maxLength={60} />
+                </label>
+                <label className="block">
+                  <span className={label}>Welcome tagline</span>
+                  <input className={field} value={settings.welcomeTagline} onChange={set("welcomeTagline")} maxLength={80} />
+                </label>
+                <label className="block">
+                  <span className={label}>Welcome status line 1</span>
+                  <input className={field} value={settings.welcomeStatusPrimary} onChange={set("welcomeStatusPrimary")} maxLength={80} />
+                </label>
+                <label className="block">
+                  <span className={label}>Welcome status line 2</span>
+                  <input className={field} value={settings.welcomeStatusSecondary} onChange={set("welcomeStatusSecondary")} maxLength={80} />
+                </label>
+                <div>
+                  <span className={label}>Welcome duration (ms)</span>
+                  <div className="mt-1 flex flex-wrap gap-2">
+                    {[1500, 2200, 3500, 0].map((ms) => (
+                      <button key={ms} type="button" className={btn} onClick={() => update({ welcomeDurationMs: ms })}>
+                        {ms === 0 ? "Manual tap" : `${ms / 1000}s`}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
               {/* Share / Viewer Link, Heart QR Code Generator & Optional 4-Digit PIN Lock */}
               <div className={cardBox}>
                 <div>

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Background, RoseCorners } from "./components/Scenery.jsx";
 import { MusicPill, PinUnlockModal, SettingsPill, TopNav, ViewerUnlockGate } from "./components/Controls.jsx";
 import SettingsDrawer from "./components/SettingsDrawer.jsx";
+import WelcomeOverlay from "./components/WelcomeOverlay.jsx";
 import Countdown from "./sections/Countdown.jsx";
 import Midnight from "./sections/Midnight.jsx";
 import Memories from "./sections/Memories.jsx";
@@ -42,6 +43,8 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [pinPromptOpen, setPinPromptOpen] = useState(false);
   const [pinPromptTarget, setPinPromptTarget] = useState(null);
+  const [welcomeVisible, setWelcomeVisible] = useState(false);
+  const [welcomeDismissing, setWelcomeDismissing] = useState(false);
   const [testTargetMs, setTestTargetMs] = useState(null);
   const [finalState, setFinalState] = useState({ isFinalTen: false, isFinalThree: false });
   const gateRequired =
@@ -71,6 +74,33 @@ export default function App() {
       setViewerUnlocked(false);
     }
   }, [gateRequired, unlockKey]);
+
+  // Show the Welcome card in viewer mode once the passcode gate is unlocked,
+  // if the welcome screen is enabled.
+  useEffect(() => {
+    if (isViewerMode && viewerUnlocked && settings.welcomeEnabled) {
+      setWelcomeVisible(true);
+    }
+  }, [isViewerMode, viewerUnlocked, settings.welcomeEnabled]);
+
+  // Auto-fade the Welcome card out after welcomeDurationMs
+  // (0/null means manual tap only).
+  useEffect(() => {
+    if (!welcomeVisible || !settings.welcomeEnabled) return;
+    if (settings.welcomeDurationMs) {
+      const t = setTimeout(() => setWelcomeDismissing(true), settings.welcomeDurationMs);
+      return () => clearTimeout(t);
+    }
+  }, [welcomeVisible, settings.welcomeEnabled, settings.welcomeDurationMs]);
+
+  useEffect(() => {
+    if (!welcomeDismissing) return;
+    const t = setTimeout(() => {
+      setWelcomeVisible(false);
+      setWelcomeDismissing(false);
+    }, 500);
+    return () => clearTimeout(t);
+  }, [welcomeDismissing]);
 
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
@@ -224,7 +254,7 @@ export default function App() {
         />
       )}
 
-      {!gateLocked && (
+      {!gateLocked && !welcomeVisible && (
         <main key={section} className="section-enter relative z-10 h-full w-full overflow-hidden">
           {section === 0 && (
             <Countdown
@@ -246,6 +276,17 @@ export default function App() {
           {section === 2 && <Memories settings={settings} reduced={reduced} onGo={go} />}
           {section === 3 && <Letter settings={settings} onGo={go} />}
         </main>
+      )}
+
+      {welcomeVisible && (
+        <WelcomeOverlay
+          settings={settings}
+          onDismiss={() => {
+            setWelcomeVisible(false);
+            setWelcomeDismissing(false);
+          }}
+          fading={welcomeDismissing}
+        />
       )}
 
       {!isViewerMode && <SettingsPill onClick={handleOpenSettingsClick} locked={hasPinLock} />}
