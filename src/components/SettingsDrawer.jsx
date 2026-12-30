@@ -144,19 +144,34 @@ export default function SettingsDrawer({
   };
 
 
+  const [publishBusy, setPublishBusy] = useState(false);
+
   const handlePublishLive = async (bumpSession = false) => {
+    if (publishBusy) return; // prevent double-click / accidental retry loops
+    setPublishBusy(true);
     try {
-      const adminSecret = sessionStorage.getItem("ny2027-admin-secret") || window.prompt("Enter ADMIN_SECRET to publish (stored in session only):") || "";
-      if (!adminSecret.trim()) {
+      const stored = String(sessionStorage.getItem("ny2027-admin-secret") || "").trim();
+      const entered = stored || String(window.prompt("Enter ADMIN_SECRET to publish (stored in session only):") || "").trim();
+      if (!entered) {
         setShareStatus("Publish canceled: ADMIN_SECRET is required.");
         return;
       }
-      sessionStorage.setItem("ny2027-admin-secret", adminSecret.trim());
+      sessionStorage.setItem("ny2027-admin-secret", entered);
       const { publishViewerConfig } = await import("../lib/settings.js");
-      await publishViewerConfig({ settings, adminSecret: adminSecret.trim(), bumpSession });
+      await publishViewerConfig({ settings, adminSecret: entered, bumpSession });
       setShareStatus(bumpSession ? "Live config published and viewer sessions revoked." : "Live config published. Existing ?view=1 QR now uses this config.");
     } catch (err) {
-      setShareStatus(err?.message || "Publish failed.");
+      const msg = String(err?.message || "Publish failed.");
+      const status = Number(err?.status || 0);
+      if (status === 401) {
+        // Clear bad secret so the next click prompts once.
+        try { sessionStorage.removeItem("ny2027-admin-secret"); } catch {}
+        setShareStatus(`${msg} (saved secret cleared; click Publish to re-enter)`);
+      } else {
+        setShareStatus(msg);
+      }
+    } finally {
+      setPublishBusy(false);
     }
   };
   const handleSavePin = () => {
@@ -582,14 +597,14 @@ export default function SettingsDrawer({
                       Copy Edit Link (?edit=1)
                     </button>
                   </div>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <button type="button" onClick={() => handlePublishLive(false)} className={btnPrimary + " min-h-[44px]"}>
-                      Publish Live (Same QR)
-                    </button>
-                    <button type="button" onClick={() => handlePublishLive(true)} className={btn + " min-h-[44px]"}>
-                      Revoke Viewer Sessions
-                    </button>
-                  </div>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <button type="button" onClick={() => handlePublishLive(false)} disabled={publishBusy} className={btnPrimary + " min-h-[44px]"}>
+                        {publishBusy ? "Publishing..." : "Publish Live (Same QR)"}
+                      </button>
+                      <button type="button" onClick={() => handlePublishLive(true)} disabled={publishBusy} className={btn + " min-h-[44px]"}>
+                        Revoke Viewer Sessions
+                      </button>
+                    </div>
                   <p className="mt-2 text-[11px] leading-relaxed text-pink-100/55">
                     Publish stores viewer config + passcode hash in server KV and keeps the existing <code className="whitespace-nowrap text-pink-200">?view=1</code> QR valid. ADMIN_SECRET is kept in sessionStorage only.
                   </p>

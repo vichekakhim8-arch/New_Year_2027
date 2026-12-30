@@ -4,6 +4,10 @@ const KV_URL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL
 const KV_TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || "";
 const CONFIG_KEY = "ny2027:viewer_config";
 
+function isKvConfigured() {
+  return Boolean(KV_URL && KV_TOKEN);
+}
+
 function json(res, status, body, extraHeaders = {}) {
   res.status(status);
   res.setHeader("Content-Type", "application/json; charset=utf-8");
@@ -143,5 +147,6 @@ export {
   getClientIp,
   publicConfig,
   unlockedPayload,
+  isKvConfigured,
   CONFIG_KEY,
 };

@@ -623,7 +623,7 @@ export async function publishViewerConfig({ settings, adminSecret, bumpSession =
     cache: "no-store",
     headers: {
       "Content-Type": "application/json",
-      Authorization: `Bearer ${adminSecret}`,
+      Authorization: `Bearer ${String(adminSecret || "").trim()}`,
     },
     body: JSON.stringify({
       settings,
@@ -632,6 +632,11 @@ export async function publishViewerConfig({ settings, adminSecret, bumpSession =
     }),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok || !data?.ok) throw new Error(data?.error || "Publish failed");
+  if (!res.ok || !data?.ok) {
+    const err = new Error(data?.error || `Publish failed (${res.status})`);
+    err.status = res.status;
+    err.data = data;
+    throw err;
+  }
   return data.config || {};
 }

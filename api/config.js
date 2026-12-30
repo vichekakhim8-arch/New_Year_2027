@@ -1,4 +1,5 @@
-﻿import {
+﻿import crypto from "node:crypto";
+import {
   json,
   kvGet,
   kvSet,
@@ -6,25 +7,51 @@
   hashPin,
   makeSalt,
   publicConfig,
+  isKvConfigured,
   CONFIG_KEY,
 } from "./_lib.js";
 
+function readBearerToken(req) {
+  const auth = String(req.headers.authorization || "");
+  const match = auth.match(/^Bearer\s+(.+)$/i);
+  return match ? match[1].trim() : "";
+}
+
+function secretsMatch(provided, expected) {
+  const a = Buffer.from(String(provided || ""), "utf8");
+  const b = Buffer.from(String(expected || ""), "utf8");
+  // Hash to fixed length so timingSafeEqual is always usable without length leak.
+  const ah = crypto.createHash("sha256").update(a).digest();
+  const bh = crypto.createHash("sha256").update(b).digest();
+  if (a.length === 0 || b.length === 0) return false;
+  return crypto.timingSafeEqual(ah, bh);
+}
+
 export default async function handler(req, res) {
   if (req.method === "GET") {
+    // Public, no-store. Never returns 401 and never exposes secrets/private text.
     try {
-      const cfg = (await kvGet(CONFIG_KEY)) || {};
+      const cfg = isKvConfigured() ? (await kvGet(CONFIG_KEY)) || {} : {};
       return json(res, 200, { ok: true, config: publicConfig(cfg) });
-    } catch (err) {
+    } catch {
       return json(res, 503, { ok: false, error: "Config store unavailable" });
     }
   }
 
   if (req.method === "POST") {
-    const adminSecret = process.env.ADMIN_SECRET || "";
-    const auth = String(req.headers.authorization || "");
-    const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
-    if (!adminSecret || !safeEqual(token, adminSecret)) {
-      return json(res, 401, { ok: false, error: "Unauthorized" });
+    const adminSecret = String(process.env.ADMIN_SECRET || "").trim();
+    const token = readBearerToken(req);
+    if (!adminSecret) {
+      return json(res, 500, { ok: false, error: "Server misconfigured: ADMIN_SECRET is not set" });
+    }
+    if (!secretsMatch(token, adminSecret)) {
+      return json(res, 401, { ok: false, error: "Missing or invalid ADMIN_SECRET" });
+    }
+    if (!isKvConfigured()) {
+      return json(res, 500, {
+        ok: false,
+        error: "Server misconfigured: KV env vars are missing (KV_REST_API_URL/KV_REST_API_TOKEN or UPSTASH_REDIS_REST_URL/UPSTASH_REDIS_REST_TOKEN)",
+      });
     }
 
     try {
@@ -67,7 +94,7 @@ export default async function handler(req, res) {
 
       await kvSet(CONFIG_KEY, next);
       return json(res, 200, { ok: true, config: publicConfig(next) });
-    } catch (err) {
+    } catch {
       return json(res, 500, { ok: false, error: "Could not save config" });
     }
   }
