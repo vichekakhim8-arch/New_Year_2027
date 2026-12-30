@@ -279,15 +279,15 @@ export default function App() {
     document.title = settings.title || "Happy New Year 2027";
   }, [settings.title]);
 
+  // The countdown/section content must not mount while the viewer passcode
+  // gate is locked; it mounts only after the gate is unlocked.
+  const gateLocked = (isViewerMode && !remoteLoaded) || (gateRequired && !viewerUnlocked);
   // Navbar ("TopNav") is hidden in viewer mode unless explicitly enabled after
   // unlock. It is never shown while the viewer passcode gate is locked.
   const topNavVisible =
     Boolean(settings.showNavbar) &&
     !gateLocked &&
     (!isViewerMode || viewerUnlocked);
-  // The countdown/section content must not mount while the viewer passcode
-  // gate is locked; it mounts only after the gate is unlocked.
-  const gateLocked = (isViewerMode && !remoteLoaded) || (gateRequired && !viewerUnlocked);
   const hideTopNav = Boolean(settings.surpriseMode) && section === 0 && !midnightReached;
   const dimBotanicals = section === 2 || (section === 0 && finalState.isFinalTen);
   const handleViewerUnlock = useCallback(async (pin) => {
